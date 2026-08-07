@@ -1,17 +1,14 @@
-// Production server for the built site. `vite build` (via the official TanStack Start
-// Nitro path) emits a Vercel Build Output API bundle in .vercel/output: static client
-// assets (.vercel/output/static) plus the SSR server function
-// (.vercel/output/functions/__server.func/index.mjs). This wrapper serves that bundle
-// with srvx — the same h3/srvx runtime Nitro builds the function on and the exact
-// preview server Nitro itself recommends (see .vercel/output/nitro.json "preview").
-// Run `bun run build` before starting. Restart it with `bun run publish`.
+// Production server for the built site. The TanStack Start build emits a portable
+// fetch handler (dist/server/server.js) plus static client assets (dist/client);
+// this wraps them in a Bun server on port 3000 — static files first, SSR for the
+// rest. Run `bun run build` before starting. Restart it with `bun run publish`.
 //
-// Starting a new instance supersedes the old one: it frees the port no matter which
-// user owns the current server (provisioning starts it as `engine`; a team member's
-// `bun run publish` runs as their own user), so publish never collides with an
-// already-running server. Every sandbox user has passwordless sudo, so the takeover
-// works across user boundaries.
-import { spawn } from "node:child_process";
+// Starting a new instance supersedes the old one: it frees the port no matter
+// which user owns the current server (provisioning starts it as `engine`; a team
+// member's `bun run publish` runs as their own user), so publish never collides
+// with an already-running server. Every sandbox user has passwordless sudo, so
+// the takeover works across user boundaries.
+import handler from "./dist/server/server.js";
 
 // Pinned, NOT read from the environment. The published preview URL
 // (<label>.<PUBLIC_SITE_DOMAIN>) is reverse-proxied to 0.0.0.0:3000 inside the
@@ -20,10 +17,7 @@ import { spawn } from "node:child_process";
 // dir silently move the site off :3000 (or onto loopback) and break the public URL.
 const PORT = 3000;
 const HOST = "0.0.0.0";
-const OUTPUT = `${import.meta.dir}/.vercel/output`;
-const ENTRY = `${OUTPUT}/functions/__server.func/index.mjs`;
-const STATIC = `${OUTPUT}/static`;
-const SRVX_BIN = `${import.meta.dir}/node_modules/.bin/srvx`;
+const CLIENT_DIR = `${import.meta.dir}/dist/client`;
 
 // Free PORT regardless of which user owns the current listener. lsof runs under
 // sudo so it can see (and the kill can signal) a process owned by another user;
@@ -34,18 +28,33 @@ const freePort =
   `if [ -z "$pids" ]; then exit 0; fi; ` +
   `kill $pids 2>/dev/null || true; sleep 0.2; ` +
   `done`;
-await Bun.$`sudo sh -c ${freePort}`.quiet().nothrow();
 
-// srvx serve: static files first, SSR function for the rest (mirrors how Vercel
-// serves the Build Output: /assets/* + filesystem, then everything else to the
-// SSR function). Keep the process attached to this process so the shell can
-// supervise it; publish.sh waits for the port to answer before reporting success.
-const child = spawn(
-  SRVX_BIN,
-  ["serve", "--entry", ENTRY, "--static", STATIC, "--port", String(PORT), "--host", HOST],
-  { stdio: "inherit" },
-);
-child.on("exit", (code) => {
-  console.log(`team-site server exited with code ${code ?? "unknown"}`);
-  process.exit(code ?? 1);
-});
+// Take over the port, re-freeing and retrying if another publish grabbed it in the
+// gap between freeing and binding (last publish wins). Bun.serve throws EADDRINUSE
+// synchronously, so without this a raced publish would die while the shell already
+// reported success.
+for (let attempt = 1; ; attempt++) {
+  await Bun.$`sudo sh -c ${freePort}`.quiet().nothrow();
+  try {
+    Bun.serve({
+      port: PORT,
+      hostname: HOST,
+      async fetch(req) {
+        const { pathname } = new URL(req.url);
+        if (pathname !== "/") {
+          const file = Bun.file(CLIENT_DIR + pathname);
+          if (await file.exists()) return new Response(file);
+        }
+        return (
+          handler as { fetch: (r: Request) => Response | Promise<Response> }
+        ).fetch(req);
+      },
+    });
+    break;
+  } catch (err) {
+    if (attempt >= 10) throw err;
+    await Bun.sleep(200);
+  }
+}
+
+console.log(`team-site serving on http://${HOST}:${String(PORT)}`);

@@ -21,31 +21,13 @@ vite.config.ts     # serves on 0.0.0.0:3000
 Add a page by creating a new file under `src/routes/` — e.g. `about.tsx` becomes
 `/about`. Files are routes; the router is generated automatically.
 
-## Publishing changes
+## Serving and shipping
 
-After editing, run:
-
-```bash
-bun run publish
-```
-
-This rebuilds the site and restarts the server on port 3000. (Editing files alone
-does not update the live site — you must publish.) It always takes over port 3000
-from whatever is running there, so it's safe to re-run no matter who started the
-current server. The server log is `.run/server.log`.
-
-## Going live (production hosting)
-The preview above (port 3000) is where the site runs _while you build it_ — instant and free, but a
-preview: it can sleep, and it has no custom domain. To put the site **live on the web** — a fast,
-always-on URL the owner can share and point their own domain at — publish it to a real host (Vercel).
-
-This project deploys to Vercel through the standard TanStack Start path: the `nitro/vite` plugin
-(`nitro({ preset: 'vercel' })` in `vite.config.ts`) makes `bun run build` emit a Vercel Build Output
-API bundle (`.vercel/output`), which Vercel's Git-integration build detects and deploys — no custom
-deployment scripts required. Import the GitHub repo into Vercel; Vercel detects `@tanstack/react-start`
-(framework is pinned to `tanstack-start` in `vercel.json` for determinism), installs with `bun`, runs
-`vite build`, and serves the SSR output. Re-deploys happen automatically on every push to `main`.
-The team lead reports the live URL; don't hand-roll hosting or tunnels.
+How this site is served and how changes go live **depends on the team's setup**:
+your system prompt's **Website** section is the authority — follow it, not this
+file. The `package.json` scripts (`publish`, `go-live`) exist for setups whose
+Website section tells you to run them; don't run them otherwise. Server logs live
+in `.run/`.
 
 ## Making it dynamic
 
@@ -64,8 +46,6 @@ process, no extra port, all served on the same port 3000:
   ```
 
 - **API route** — add `src/routes/api/<name>.ts` for a REST endpoint.
-
-Run `bun run publish` after either, and the dynamic behavior is live.
 
 ## Adding a database
 
