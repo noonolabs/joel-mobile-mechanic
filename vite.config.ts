@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
+import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 
@@ -35,6 +36,11 @@ export default defineConfig({
       projects: ["./tsconfig.json"],
     }),
     tanstackStart(),
+    // Official TanStack Start hosting path: Nitro builds the SSR server and,
+    // with the `vercel` preset, emits a Vercel Build Output API bundle
+    // (.vercel/output) that Vercel's Git-integration build detects and deploys.
+    // See https://tanstack.com/start/latest/docs/framework/react/guide/hosting
+    nitro({ preset: "vercel" }),
     viteReact(),
   ],
 });
