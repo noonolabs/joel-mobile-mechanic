@@ -11,7 +11,7 @@ node_modules
 /dist/
 /dist-ssr/
 
-# Vercel Build Output API bundle (produced by build-vercel.sh at go-live).
+# Vercel Build Output API bundle (produced by the Nitro `vercel` preset on `vite build`).
 /.vercel/
 
 # Runtime server log written on start.

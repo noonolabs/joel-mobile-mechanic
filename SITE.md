@@ -25,9 +25,16 @@ Add a page by creating a new file under `src/routes/` — e.g. `about.tsx` becom
 
 How this site is served and how changes go live **depends on the team's setup**:
 your system prompt's **Website** section is the authority — follow it, not this
-file. The `package.json` scripts (`publish`, `go-live`) exist for setups whose
+file. The `package.json` scripts (`publish`, `start`) exist for setups whose
 Website section tells you to run them; don't run them otherwise. Server logs live
 in `.run/`.
+
+The site deploys to Vercel through the standard TanStack Start path: the
+`nitro/vite` plugin (`nitro({ preset: 'vercel' })` in `vite.config.ts`, framework
+pinned to `tanstack-start` in `vercel.json`) makes `bun run build` emit a Vercel
+Build Output API bundle (`.vercel/output`), which Vercel's Git-integration build
+detects and deploys — no custom deployment scripts or `vercel deploy --prebuilt`
+needed. Vercel builds on every push to `main`; the team lead reports the live URL.
 
 ## Making it dynamic
 
@@ -69,7 +76,7 @@ database rather than writing to files:
    ```
 
 `DATABASE_URL` is injected into this sandbox automatically once connected, and it's
-passed to the live host by `bun run go-live` — so the same code works in the preview
-and in production. If you connect the database _after_ going live, re-run
-`bun run go-live` so production picks up `DATABASE_URL`. One database serves both the
-preview and the live site.
+passed to the live host by the Vercel project's environment settings — so the same
+code works in the preview and in production. If you connect the database _after_
+deploying, add `DATABASE_URL` to the Vercel project environment and push again so
+production picks it up. One database serves both the preview and the live site.
